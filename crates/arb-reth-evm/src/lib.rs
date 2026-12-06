@@ -137,6 +137,13 @@ where
         // Both `transact` and `inspect_tx` route through `ArbHandler` (ArbOS gas charging, poster
         // fee, NUMBER override, Arb precompiles).
         let inner_tx: ArbTransaction<TxEnv> = tx.0;
+        // Nitro re-reads the calldata-price-increase feature (EIP-7623 floor) from current state on
+        // every tx (`TxProcessor.IsCalldataPricingIncreaseEnabled`), so an ArbOwner toggle applies
+        // from the next tx in the same block. revm additionally gates the floor on Prague (ArbOS 40).
+        let ctx = &mut self.inner.0.ctx;
+        ctx.cfg.disable_eip7623 = !arb_revm::ArbosState::open()
+            .features
+            .read_calldata_price_increase_db(&mut ctx.journaled_state.database);
         if self.inspect {
             self.inner.inspect_tx(inner_tx)
         } else {

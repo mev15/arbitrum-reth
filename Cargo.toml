@@ -69,7 +69,7 @@ incremental = false
 [workspace.dependencies]
 # Keep the ArbOS implementation revision in one place. Individual crates opt into it with
 # `arb-revm.workspace = true`; only the EVM integration enables the Stylus runtime.
-arb-revm = { git = "https://github.com/nuntax/arbitrum-revm", rev = "b4590e93e81dff911d161170de925ac3a089294e" }
+arb-revm = { git = "https://github.com/mev15/arbitrum-revm", rev = "dc5d64e0c0860dd5b25becb7f7958df8b3a62edb" }
 # Pinned to revm 42 to unify with arb_revm workspace.
 revm = { version = "42.0.1", features = [
     "optional_priority_fee_check",

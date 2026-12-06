@@ -159,7 +159,8 @@ impl ArbEvmConfig {
     /// Builds the [`CfgEnv`] for the given ArbOS-derived spec.
     ///
     /// Priority-fee check is disabled (Arbitrum prices the tip via its own handler); EIP-7623 is
-    /// disabled (Arbitrum prices calldata via the poster fee, not the floor); balance check is on.
+    /// disabled here and re-set per tx in `ArbEvm::transact_raw` from the ArbOS
+    /// calldata-price-increase feature; balance check is on.
     ///
     /// EIP-3541 (reject deploy code starting with 0xEF) is disabled at ArbOS >= 30 so Stylus
     /// programs, whose code carries the `0xEF 0xF0 ...` prefix, can be stored as account bytecode

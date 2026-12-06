@@ -258,3 +258,55 @@ fn create_evm_with_inspector_runs_inspecting_path() {
         U256::from(TRANSFER_VALUE)
     );
 }
+
+/// Nitro applies the EIP-7623 calldata floor only while ArbOS's calldata-price-increase feature is
+/// on, re-reading it from state per tx. `ArbEvmConfig` builds the cfg with the floor disabled, so
+/// the flag in state must be what turns it on (Robinhood diverged at block 129,991,977, 40 blocks
+/// after the chain owner enabled it).
+#[test]
+fn eip7623_floor_follows_arbos_feature_flag() {
+    use arb_revm::ArbosState;
+    use revm::primitives::Bytes;
+
+    let run = |enabled: bool| {
+        let mut db = funded_db();
+        let (arbos_acct, _) = ArbosState::open().arbos_version.account_and_key();
+        db.insert_account_info(arbos_acct, AccountInfo::default());
+        // The feature-bits slot is private; let the reader load it into the cache to locate it.
+        assert!(
+            !ArbosState::open()
+                .features
+                .read_calldata_price_increase_db(&mut db)
+        );
+        let slot = *db.cache.accounts[&arbos_acct]
+            .storage
+            .keys()
+            .next()
+            .expect("feature slot loaded");
+        db.insert_account_storage(arbos_acct, slot, U256::from(enabled as u8))
+            .expect("seed feature bits");
+
+        let mut cfg = cfg();
+        cfg.disable_eip7623 = true; // as `ArbEvmConfig::cfg_env` builds it
+        let mut evm: ArbEvm<_, _> =
+            ArbEvmFactory.create_evm(db, EvmEnv::new(cfg, ArbBlockEnv::default()));
+        let tx = ArbTransaction::new(TxEnv {
+            tx_type: 2,
+            caller: SENDER,
+            gas_limit: 100_000,
+            gas_price: 0,
+            kind: TxKind::Call(RECIPIENT),
+            nonce: 0,
+            chain_id: Some(CHAIN_ID),
+            data: Bytes::from(vec![0xff; 100]),
+            ..Default::default()
+        });
+        let out = evm.transact_raw(ArbTx(tx)).expect("execution");
+        assert!(out.result.is_success(), "{:?}", out.result);
+        out.result.tx_gas_used()
+    };
+
+    // 100 non-zero calldata bytes: standard 21000 + 16 * 100, floor 21000 + 10 * (4 * 100).
+    assert_eq!(run(false), 22_600);
+    assert_eq!(run(true), 25_000);
+}
